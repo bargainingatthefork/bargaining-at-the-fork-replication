@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optionality and the bargaining range</title>
+<style>
+  :root{
+    --ink:#1a1a1a; --muted:#6b7280; --ghost:#c3cbd6; --line:#d8dde5;
+    --open:#3f8f57; --openfill:#3f8f5722; --break:#c0392b; --breakfill:#c0392b1e;
+    --blue:#2c6fbb; --bg:#ffffff; --panel:#f7f8fa;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5;}
+  .wrap{max-width:760px;margin:0 auto;padding:26px 20px 48px;}
+  h1{font-size:19px;font-weight:600;margin:0 0 2px;}
+  .sub{color:var(--muted);font-size:13.5px;margin:0 0 20px;}
+  .m{font-family:Georgia,'Times New Roman',serif;font-style:italic;}
+  svg{display:block;width:100%;height:auto;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:16px 0;}
+  .controls{display:grid;grid-template-columns:1fr;gap:15px;margin-top:4px;}
+  .ctrl label{display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:5px;}
+  .ctrl .val{font-family:Georgia,serif;font-style:italic;color:var(--blue);}
+  .ctrl .hint{color:var(--muted);font-size:12px;}
+  input[type=range]{width:100%;accent-color:var(--blue);height:20px;}
+  .readout{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 16px;margin-top:6px;font-size:13.5px;}
+  .readout .k{color:var(--muted);}
+  .readout .v{font-family:Georgia,serif;font-weight:600;}
+  .status{font-weight:600;padding:2px 9px;border-radius:6px;font-size:13px;display:inline-block;}
+  .status.open{color:var(--open);background:var(--openfill);}
+  .status.brk{color:var(--break);background:var(--breakfill);}
+  .row2{display:grid;grid-template-columns:1fr 260px;gap:18px;align-items:start;}
+  @media(max-width:620px){.row2{grid-template-columns:1fr}}
+  .cap{color:var(--muted);font-size:12.5px;margin-top:14px;border-top:1px solid var(--line);padding-top:12px;}
+  .pill{display:inline-block;background:#eef2f7;border:1px solid var(--line);border-radius:5px;
+    padding:1px 6px;font-family:Georgia,serif;font-style:italic;font-size:12.5px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Optionality and the bargaining range</h1>
+  <p class="sub">How the value of fighting on reprices reservation values and empties a range that was open — under complete information.</p>
+
+  <div class="card">
+    <svg id="bar" viewBox="0 0 700 210" aria-label="bargaining line"></svg>
+  </div>
+
+  <div class="row2">
+    <div class="card">
+      <div class="controls">
+        <div class="ctrl">
+          <label><span>Response optionality — curvature <span class="m">P</span></span><span class="val" id="pv"></span></label>
+          <input id="P" type="range" min="0" max="2" step="0.01" value="1">
+          <div class="hint">Set to 0 to switch optionality off: the premium vanishes and the range never breaks, whatever the volatility.</div>
+        </div>
+        <div class="ctrl">
+          <label><span>Produced volatility — <span class="m">&sigma;</span></span><span class="val" id="sv"></span></label>
+          <input id="S" type="range" min="0" max="1" step="0.01" value="0.6">
+          <div class="hint">The premium is convex in <span class="m">&sigma;</span> (Jensen): more produced volatility is priced up, not averaged away.</div>
+        </div>
+        <div class="ctrl">
+          <label><span>Settlement replication — <span class="m">&omega;</span></span><span class="val" id="wv"></span></label>
+          <input id="W" type="range" min="0" max="1" step="0.01" value="0.2">
+          <div class="hint">Share of the premium peace reproduces through retained instruments. Raising it shrinks the residual and reopens the range.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="readout">
+        <div><div class="k">combined <span class="m">&Pi;<sup>&Sigma;</sup></span></div><div class="v" id="pSig"></div></div>
+        <div><div class="k">replicable <span class="m">&Pi;<sup>W</sup></span></div><div class="v" id="pW"></div></div>
+        <div><div class="k">residual <span class="m">&Pi;<sup>R</sup></span></div><div class="v" id="pR"></div></div>
+        <div><div class="k">baseline <span class="m">S<sup>0</sup></span></div><div class="v" id="s0"></div></div>
+        <div><div class="k">range <span class="m">S<sup>0</sup>&minus;&Pi;<sup>R</sup></span></div><div class="v" id="rng"></div></div>
+        <div><div class="k">status</div><div id="stat"></div></div>
+      </div>
+      <div style="margin-top:14px">
+        <svg id="jensen" viewBox="0 0 260 150" aria-label="premium curve"></svg>
+      </div>
+    </div>
+  </div>
+
+  <p class="cap">
+    Baseline range <span class="pill">S<sup>0</sup>=0.45</span> shown as the faint bracket; fighting reprices each reservation inward by
+    <span class="pill">&frac12;&Pi;<sup>R</sup></span>, so the range width is <span class="pill">S<sup>0</sup>&minus;&Pi;<sup>R</sup></span> and breakdown occurs exactly when
+    <span class="pill">&Pi;<sup>R</sup>&gt;S<sup>0</sup></span>. Here <span class="pill">&Pi;<sup>&Sigma;</sup>=P&sigma;<sup>2</sup></span> and <span class="pill">&Pi;<sup>R</sup>=(1&minus;&omega;)&Pi;<sup>&Sigma;</sup></span> are schematic; magnitudes are illustrative, the geometry is the model's.
+  </p>
+</div>
+
+<script>
+const S0 = 0.45;                 // baseline range width
+const A0 = 0.5 - S0/2;           // baseline r_A (A's floor)  = 0.275
+const B0 = 0.5 + S0/2;           // baseline r_B (B's ceiling)= 0.725
+const $ = id => document.getElementById(id);
+const fmt = x => x.toFixed(3);
+
+function state(){
+  const P=+$('P').value, sig=+$('S').value, w=+$('W').value;
+  const pSig = P*sig*sig;        // combined premium  Pi^Sigma = P sigma^2
+  const pW   = w*pSig;           // replicable        Pi^W
+  const pR   = (1-w)*pSig;       // residual          Pi^R
+  const range= S0 - pR;          // range width
+  return {P,sig,w,pSig,pW,pR,range};
+}
+
+// ---- main bargaining line ----
+function drawBar(){
+  const st=state();
+  const L=70, R=630, W=R-L, y=96;        // axis geometry
+  const X = s => L + s*W;                 // share -> px
+  const rA = A0 + st.pR/2;                // repriced reservations
+  const rB = B0 - st.pR/2;
+  const broke = st.pR > S0 + 1e-9;
+  let s='';
+  // axis
+  s+=`<line x1="${L}" y1="${y}" x2="${R}" y2="${y}" stroke="#333" stroke-width="1.4"/>`;
+  for(let t=0;t<=1.0001;t+=0.25){s+=`<line x1="${X(t)}" y1="${y-5}" x2="${X(t)}" y2="${y+5}" stroke="#333" stroke-width="1.2"/>`;
+    s+=`<text x="${X(t)}" y="${y+22}" text-anchor="middle" font-size="11" fill="#6b7280" font-family="Georgia,serif">${t.toFixed(2)}</text>`;}
+  s+=`<text x="${L}" y="${y+40}" font-size="11.5" fill="#6b7280">A&rsquo;s share of the stake &rarr;</text>`;
+  s+=`<text x="${R}" y="${y+40}" text-anchor="end" font-size="11.5" fill="#6b7280">&larr; B prefers</text>`;
+
+  // baseline range (ghost bracket) above the line
+  const gy=y-46;
+  s+=`<line x1="${X(A0)}" y1="${gy}" x2="${X(B0)}" y2="${gy}" stroke="#c3cbd6" stroke-width="1.2"/>`;
+  s+=`<line x1="${X(A0)}" y1="${gy}" x2="${X(A0)}" y2="${gy+8}" stroke="#c3cbd6" stroke-width="1.2"/>`;
+  s+=`<line x1="${X(B0)}" y1="${gy}" x2="${X(B0)}" y2="${gy+8}" stroke="#c3cbd6" stroke-width="1.2"/>`;
+  s+=`<text x="${X(0.5)}" y="${gy-6}" text-anchor="middle" font-size="11.5" fill="#98a2b3" font-family="Georgia,serif" font-style="italic">baseline range S⁰ = ${fmt(S0)}</text>`;
+
+  // current range band on the line
+  if(!broke){
+    s+=`<rect x="${X(rA)}" y="${y-11}" width="${X(rB)-X(rA)}" height="22" fill="var(--openfill)" stroke="none"/>`;
+  } else {
+    // crossed: r_A (right) > r_B (left). shade the no-overlap gap in red.
+    s+=`<rect x="${X(rB)}" y="${y-11}" width="${X(rA)-X(rB)}" height="22" fill="var(--breakfill)" stroke="none"/>`;
+    for(let gx=X(rB);gx<X(rA);gx+=7){s+=`<line x1="${gx}" y1="${y-11}" x2="${gx+7}" y2="${y+11}" stroke="#c0392b55" stroke-width="1"/>`;}
+  }
+
+  // movement arrows from baseline to repriced (show the inward repricing)
+  const ay=y-24, col= broke ? 'var(--break)':'var(--blue)';
+  if(st.pR>0.004){
+    s+=`<line x1="${X(A0)}" y1="${ay}" x2="${X(rA)-4}" y2="${ay}" stroke="${col}" stroke-width="1.3"/>`;
+    s+=`<path d="M ${X(rA)} ${ay} l -6 -3 l 0 6 z" fill="${col}"/>`;
+    s+=`<line x1="${X(B0)}" y1="${ay}" x2="${X(rB)+4}" y2="${ay}" stroke="${col}" stroke-width="1.3"/>`;
+    s+=`<path d="M ${X(rB)} ${ay} l 6 -3 l 0 6 z" fill="${col}"/>`;
+    s+=`<text x="${(X(A0)+X(rA))/2}" y="${ay-5}" text-anchor="middle" font-size="10.5" fill="${col}" font-family="Georgia,serif" font-style="italic">½Π&#7515;</text>`;
+    s+=`<text x="${(X(B0)+X(rB))/2}" y="${ay-5}" text-anchor="middle" font-size="10.5" fill="${col}" font-family="Georgia,serif" font-style="italic">½Π&#7515;</text>`;
+  }
+
+  // baseline reservation ghosts
+  [[A0,'r&#7488;'],[B0,'r&#7495;']].forEach(([p])=>{
+    s+=`<line x1="${X(p)}" y1="${y-9}" x2="${X(p)}" y2="${y+9}" stroke="#c3cbd6" stroke-width="1.4" stroke-dasharray="2 2"/>`;
+  });
+  // repriced reservation markers
+  const mk=(p,lab,fill)=>{
+    s+=`<line x1="${X(p)}" y1="${y-13}" x2="${X(p)}" y2="${y+13}" stroke="${fill}" stroke-width="2.4"/>`;
+    s+=`<circle cx="${X(p)}" cy="${y}" r="3.4" fill="${fill}"/>`;
+    s+=`<text x="${X(p)}" y="${y-18}" text-anchor="middle" font-size="12" fill="${fill}" font-family="Georgia,serif" font-style="italic">${lab}</text>`;
+  };
+  mk(rA,'r&#8321;',broke?'var(--break)':'var(--open)');   // A's repriced floor
+  mk(rB,'r&#8322;',broke?'var(--break)':'var(--open)');   // B's repriced ceiling
+
+  // status caption on the line
+  const capY=y+60;
+  if(broke){
+    s+=`<text x="${X(0.5)}" y="${capY}" text-anchor="middle" font-size="12.5" fill="var(--break)" font-weight="600">range empty — reservations crossed — settlement breaks down</text>`;
+  } else {
+    s+=`<text x="${X(0.5)}" y="${capY}" text-anchor="middle" font-size="12.5" fill="var(--open)" font-weight="600">range open — width ${fmt(st.range)} — settlements both prefer to fighting</text>`;
+  }
+  $('bar').innerHTML=s;
+}
+
+// ---- Jensen inset: Pi^Sigma(sigma) and Pi^R(sigma) vs threshold S0 ----
+function drawJensen(){
+  const st=state();
+  const L=34,R=250,T=12,B=118,W=R-L,H=B-T;
+  const maxY=Math.max(0.9, st.P);        // y-scale (Pi up to P at sigma=1)
+  const X=s=>L+s*W, Y=v=>B-Math.min(v,maxY)/maxY*H;
+  let s='';
+  // axes
+  s+=`<line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="#333" stroke-width="1"/>`;
+  s+=`<line x1="${L}" y1="${T}" x2="${L}" y2="${B}" stroke="#333" stroke-width="1"/>`;
+  s+=`<text x="${R}" y="${B+12}" text-anchor="end" font-size="9.5" fill="#6b7280" font-family="Georgia,serif" font-style="italic">σ</text>`;
+  s+=`<text x="${L-4}" y="${T+2}" text-anchor="end" font-size="9.5" fill="#6b7280" font-family="Georgia,serif" font-style="italic">Π</text>`;
+  // S0 threshold line
+  s+=`<line x1="${L}" y1="${Y(S0)}" x2="${R}" y2="${Y(S0)}" stroke="#98a2b3" stroke-width="1" stroke-dasharray="3 3"/>`;
+  s+=`<text x="${R}" y="${Y(S0)-3}" text-anchor="end" font-size="9" fill="#98a2b3" font-family="Georgia,serif" font-style="italic">S⁰</text>`;
+  // curves
+  const curve=(fn,col,wd)=>{let d='';for(let i=0;i<=60;i++){const x=i/60;const yy=fn(x);d+=(i?'L':'M')+X(x)+' '+Y(yy)+' ';}
+    return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${wd}"/>`;};
+  s+=curve(x=>st.P*x*x,'#2c6fbb',1.6);                         // combined premium
+  s+=curve(x=>(1-st.w)*st.P*x*x,'#3f8f57',1.6);                 // residual premium
+  // current sigma marker
+  const cs=st.sig;
+  s+=`<line x1="${X(cs)}" y1="${T}" x2="${X(cs)}" y2="${B}" stroke="#c3cbd6" stroke-width="1"/>`;
+  s+=`<circle cx="${X(cs)}" cy="${Y((1-st.w)*st.pSig? (1-st.w)*st.P*cs*cs : 0)}" r="3" fill="#3f8f57"/>`;
+  s+=`<circle cx="${X(cs)}" cy="${Y(st.P*cs*cs)}" r="3" fill="#2c6fbb"/>`;
+  // legend
+  s+=`<text x="${L+4}" y="${T+10}" font-size="9" fill="#2c6fbb" font-family="Georgia,serif" font-style="italic">Π&#7523; (combined)</text>`;
+  s+=`<text x="${L+4}" y="${T+22}" font-size="9" fill="#3f8f57" font-family="Georgia,serif" font-style="italic">Π&#7515; (residual)</text>`;
+  $('jensen').innerHTML=s;
+}
+
+function update(){
+  const st=state();
+  $('pv').textContent=st.P.toFixed(2);
+  $('sv').textContent=st.sig.toFixed(2);
+  $('wv').textContent=st.w.toFixed(2);
+  $('pSig').textContent=fmt(st.pSig);
+  $('pW').textContent=fmt(st.pW);
+  $('pR').textContent=fmt(st.pR);
+  $('s0').textContent=fmt(S0);
+  const broke=st.pR>S0+1e-9;
+  $('rng').textContent = broke ? '—' : fmt(st.range);
+  $('stat').innerHTML = broke
+    ? '<span class="status brk">breakdown</span>'
+    : '<span class="status open">open</span>';
+  drawBar(); drawJensen();
+}
+['P','S','W'].forEach(id=>$(id).addEventListener('input',update));
+update();
+</script>
+</body>
+</html>
